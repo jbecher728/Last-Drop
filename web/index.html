@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Last Drop</title>
+<meta name="description" content="Last Drop: blood trail camera filter, GPS tracking on OpenStreetMap, stands, deer trails, food plots and a season log of every deer.">
+<meta name="theme-color" content="#0f1a13">
+<link rel="icon" href="icons/last-drop.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/last-drop-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="vendor/leaflet/leaflet.css">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+
+<!-- ============ MAP ============ -->
+<section id="view-map" class="view active" aria-label="Map">
+  <div id="map"></div>
+
+  <div class="map-top">
+    <div id="trackPill" class="pill-bar hidden">
+      <span class="dot-live"></span>
+      <div class="tp-text"><b id="tpName">Deer</b><span id="tpStats">0 yd · 0 blood</span></div>
+      <button id="tpRec" class="chip">Pause</button>
+    </div>
+    <div id="gpsMsg" class="gps-msg hidden"></div>
+  </div>
+
+  <div class="map-fabs">
+    <button class="fab small" id="btnLayers" aria-label="Map style" title="Map style">
+      <svg viewBox="0 0 24 24"><path d="M12 3 2 8l10 5 10-5-10-5zM2 13l10 5 10-5M2 17.5l10 5 10-5"/></svg>
+    </button>
+    <button class="fab small" id="btnRange" aria-label="Range finder" title="Range finder">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/><circle cx="12" cy="12" r="1.5"/></svg>
+    </button>
+    <button class="fab small" id="btnLocate" aria-label="Center on me" title="Center on me">
+      <svg viewBox="0 0 24 24"><path d="M12 2 4 20l8-4 8 4z"/></svg>
+    </button>
+    <button class="fab add" id="btnAdd" aria-label="Add to map" title="Add to map">
+      <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+    </button>
+  </div>
+
+  <!-- drawing bar (trails, food plots, picking a point) -->
+  <div id="drawBar" class="draw-bar hidden">
+    <div id="drawHint">Tap the map</div>
+    <div class="draw-btns">
+      <button id="drawUndo" class="chip">Undo</button>
+      <button id="drawCancel" class="chip">Cancel</button>
+      <button id="drawDone" class="chip primary">Done</button>
+    </div>
+  </div>
+
+  <!-- range finder / guide panel -->
+  <div id="rangePanel" class="range-panel hidden">
+    <div class="rp-head">
+      <b id="rpTitle">Range finder</b>
+      <button id="rpClose" class="x" aria-label="Close">×</button>
+    </div>
+    <div class="rp-body">
+      <div class="rp-from">
+        <label>From <select id="rpFrom"></select></label>
+      </div>
+      <div class="rp-read">
+        <div class="rp-big"><span id="rpDist">–</span><small id="rpUnit">yd</small></div>
+        <div class="rp-dir"><span id="rpBearing">–</span><small id="rpCard"></small></div>
+        <div class="rp-arrow" id="rpArrowWrap" title="Points the way, using your phone's compass">
+          <svg id="rpArrow" viewBox="0 0 40 40"><path d="M20 4 30 34 20 28 10 34z"/></svg>
+        </div>
+      </div>
+      <div id="rpHint" class="rp-hint">Tap the map where the deer stood, or use your GPS.</div>
+      <div class="rp-btns">
+        <button id="rpUseMe" class="chip">Target = my GPS</button>
+        <button id="rpSaveShot" class="chip primary">Log as shot…</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ BLOOD CAM ============ -->
+<section id="view-cam" class="view" aria-label="Blood camera">
+  <video id="camVideo" playsinline muted></video>
+  <canvas id="camCanvas"></canvas>
+  <canvas id="camOverlay"></canvas>
+
+  <div class="cam-top">
+    <div id="camAlert" class="cam-alert">Scanning…</div>
+    <button id="camMark" class="cam-mark hidden">
+      <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg> Add blood marker
+    </button>
+    <div id="camDeer" class="cam-deer"></div>
+  </div>
+
+  <div class="cam-side left">
+    <button id="camTorch" class="round" aria-label="Flashlight" title="Flashlight">
+      <svg viewBox="0 0 24 24"><path d="M8 2h8l-1 6H9zM9 8h6l-1 14h-4z"/><path d="M12 12v3"/></svg>
+    </button>
+    <button id="camMode" class="round" aria-label="View mode" title="View mode">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg>
+    </button>
+  </div>
+  <div class="cam-side right">
+    <button id="camVibe" class="round" aria-label="Vibrate on blood" title="Vibrate on blood">
+      <svg viewBox="0 0 24 24"><rect x="8" y="4" width="8" height="16" rx="2"/><path d="M4 8v8M20 8v8"/></svg>
+    </button>
+    <button id="camDried" class="round" aria-label="Dried blood mode" title="Dark / dried blood mode">
+      <svg viewBox="0 0 24 24"><path d="M12 3s-6 7-6 11a6 6 0 0 0 12 0c0-4-6-11-6-11z"/><text x="12" y="17" text-anchor="middle" font-size="7" font-weight="800" stroke="none" fill="currentColor">D</text></svg>
+    </button>
+  </div>
+
+  <div class="cam-bottom">
+    <div class="cam-mode-name" id="camModeName">Blue view</div>
+    <label class="sens">
+      <span>Less</span>
+      <input id="camSens" type="range" min="0" max="100" value="55" aria-label="Sensitivity">
+      <span>More</span>
+    </label>
+    <div id="camErr" class="cam-err hidden"></div>
+  </div>
+</section>
+
+<!-- ============ DEER ============ -->
+<section id="view-deer" class="view" aria-label="Deer">
+  <header class="page-head">
+    <h1>Deer</h1>
+    <div class="season-row">
+      <select id="seasonSel" aria-label="Season"></select>
+      <button id="seasonNew" class="chip">New season</button>
+    </div>
+  </header>
+  <div id="seasonStats" class="stats"></div>
+  <button id="deerNew" class="big-btn">
+    <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg> Log a shot / start tracking
+  </button>
+  <ul id="deerList" class="cards"></ul>
+</section>
+
+<!-- ============ PLACES ============ -->
+<section id="view-places" class="view" aria-label="Places">
+  <header class="page-head">
+    <h1>Places</h1>
+    <p class="sub">Stands, deer trails, food plots and sign. Add them from the + on the map.</p>
+  </header>
+  <div class="filter-row" id="placeFilter">
+    <button class="chip on" data-k="all">All</button>
+    <button class="chip" data-k="stand">Stands</button>
+    <button class="chip" data-k="trail">Trails</button>
+    <button class="chip" data-k="plot">Food plots</button>
+    <button class="chip" data-k="point">Sign</button>
+  </div>
+  <ul id="placeList" class="cards"></ul>
+</section>
+
+<!-- ============ MORE ============ -->
+<section id="view-more" class="view" aria-label="More">
+  <header class="page-head">
+    <h1>More</h1>
+  </header>
+  <div class="panel">
+    <h2>Settings</h2>
+    <label class="row">Distance units
+      <select id="setUnits"><option value="yd">Yards</option><option value="m">Meters</option></select>
+    </label>
+    <label class="row">Range rings around stands
+      <select id="setRings"><option value="">Off</option><option value="20,30,40">20 / 30 / 40</option><option value="20,40,60">20 / 40 / 60</option><option value="50,100,150">50 / 100 / 150</option></select>
+    </label>
+    <label class="row">Vibrate when blood is spotted
+      <input type="checkbox" id="setVibe">
+    </label>
+    <label class="row">Record a GPS point every
+      <select id="setStep"><option value="2">2 m</option><option value="3">3 m</option><option value="5">5 m</option><option value="10">10 m</option></select>
+    </label>
+  </div>
+  <div class="panel">
+    <h2>Backup</h2>
+    <p class="sub">Everything lives on this device only. Save a backup now and then, or to move to a new phone.</p>
+    <div class="btn-row">
+      <button id="bkExport" class="chip primary">Save backup</button>
+      <button id="bkImport" class="chip">Restore backup</button>
+      <input type="file" id="bkFile" accept=".json,application/json" hidden>
+    </div>
+  </div>
+  <div class="panel">
+    <h2>About</h2>
+    <p>Last Drop helps you follow a blood trail to the end. The Blood Cam isolates red so specks jump out, the map records exactly where you walked, and every deer gets its own track for the season.</p>
+    <details><summary>How does the Blood Cam work?</summary>
+      <p>It is a color filter, not a blood test. Each frame is checked for pixels in the red range; everything else is turned blue (or gray) so red stands out. It is great on green leaves and brown litter, but red leaves, berries, sumac and red clay will also light up. Turn on dried mode (the D drop) for dark, brown blood, and lower the sensitivity if too much lights up.</p></details>
+    <details><summary>Does it need signal?</summary>
+      <p>The Blood Cam and GPS tracking work with no signal. Map tiles need data, but tiles you have already viewed are kept, so open the map of your property at home before you head out.</p></details>
+    <details><summary>How accurate is the range finder?</summary>
+      <p>It measures straight-line distance between two map points, as good as your GPS (often 3–10 m in the woods). It is for planning and finding where a deer stood, not for setting your sight pin. Use a real range finder for the shot.</p></details>
+    <details><summary>Where is my data?</summary>
+      <p>Only on this device. No account, no server. Map tiles come from OpenStreetMap and other map servers, which see which area you look at, nothing else.</p></details>
+    <details><summary>When should I call a tracking dog?</summary>
+      <p>When the trail goes dry, or for gut and liver hits where pushing the deer loses it. Back out, mark the last blood, and call a dog handler. A dog finds deer that no app can.</p></details>
+    <p class="links"><a href="https://jbecher728.github.io/Harbor/" target="_blank" rel="noopener">More apps on Harbor</a> · <a href="https://github.com/jbecher728/Last-Drop" target="_blank" rel="noopener">Source</a></p>
+    <p class="sub">Map data © OpenStreetMap contributors. Version <span id="appVer"></span></p>
+  </div>
+</section>
+
+<!-- ============ TABS ============ -->
+<nav class="tabs" role="tablist">
+  <button class="tab active" data-view="map"><svg viewBox="0 0 24 24"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14"/></svg>Map</button>
+  <button class="tab" data-view="cam"><svg viewBox="0 0 24 24"><path d="M12 3s-6 7-6 11a6 6 0 0 0 12 0c0-4-6-11-6-11z"/></svg>Blood Cam</button>
+  <button class="tab" data-view="deer"><svg viewBox="0 0 24 24"><path d="M7 3v4l3 3M17 3v4l-3 3M10 10h4l2 4-4 7-4-7z"/></svg>Deer</button>
+  <button class="tab" data-view="places"><svg viewBox="0 0 24 24"><path d="M12 21s7-6.2 7-12a7 7 0 0 0-14 0c0 5.8 7 12 7 12z"/><circle cx="12" cy="9" r="2.5"/></svg>Places</button>
+  <button class="tab" data-view="more"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>More</button>
+</nav>
+
+<!-- bottom sheet -->
+<div id="sheetBack" class="sheet-back hidden"></div>
+<div id="sheet" class="sheet hidden" role="dialog" aria-modal="true"><div id="sheetBody"></div></div>
+<div id="toast" class="toast hidden"></div>
+
+<script src="vendor/leaflet/leaflet.js"></script>
+<script src="geo.js"></script>
+<script src="bloodcam.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

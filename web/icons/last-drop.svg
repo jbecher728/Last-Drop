@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Last Drop: one red drop at the end of a trail of fading specks, on deep forest green. -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1f3326"/>
+      <stop offset="1" stop-color="#0f1a13"/>
+    </linearGradient>
+    <linearGradient id="drop" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ff4a4a"/>
+      <stop offset="1" stop-color="#b3121f"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <circle cx="118" cy="126" r="11" fill="#e0303c" opacity=".35"/>
+  <circle cx="160" cy="176" r="15" fill="#e0303c" opacity=".5"/>
+  <circle cx="196" cy="236" r="19" fill="#e0303c" opacity=".7"/>
+  <path d="M300 136c0 0-92 112-92 186a92 92 0 0 0 184 0c0-74-92-186-92-186z" fill="url(#drop)"/>
+  <path d="M258 318c0-28 14-58 28-82" stroke="#ffd1cf" stroke-width="16" stroke-linecap="round" fill="none" opacity=".55"/>
+</svg>
